@@ -106,7 +106,7 @@ driver_identifier = os.path.join(cwd, 'patched_drivers', 'chromedriver')
 DATABASE = os.path.join(cwd, 'database.db')
 DATABASE_BACKUP = os.path.join(cwd, 'database_backup.db')
 
-animation = ["⢿", "⣻", "⣽", "⣾", "⣷", "⣯", "⣟", "⡿"]
+animation = ["|", "/", "-", "\\", "|", "/", "-", "\\"]
 headers_1 = ['Worker', 'Video Title', 'Watch / Actual Duration']
 headers_2 = ['Index', 'Video Title', 'Views']
 
@@ -150,7 +150,7 @@ def clean_exe_temp(folder):
     if hasattr(sys, '_MEIPASS'):
         temp_name = sys._MEIPASS.split('\\')[-1]
     else:
-        if sys.version_info.minor < 7 or sys.version_info.minor > 11:
+        if sys.version_info.minor < 7:
             print(
                 f'Your current python version is not compatible : {sys.version}')
             print(f'Install Python version between 3.7.x to 3.11.x to run this script')
@@ -366,12 +366,16 @@ def youtube_music(driver):
 
 def spoof_timezone_geolocation(proxy_type, proxy, driver):
     try:
-        proxy_dict = {
-            "http": f"{proxy_type}://{proxy}",
-                    "https": f"{proxy_type}://{proxy}",
-        }
-        resp = requests.get(
-            "http://ip-api.com/json", proxies=proxy_dict, timeout=30)
+        if proxy == 'direct' or not proxy_type:
+            # For direct connections, get location without proxy
+            resp = requests.get("http://ip-api.com/json", timeout=30)
+        else:
+            proxy_dict = {
+                "http": f"{proxy_type}://{proxy}",
+                "https": f"{proxy_type}://{proxy}",
+            }
+            resp = requests.get(
+                "http://ip-api.com/json", proxies=proxy_dict, timeout=30)
 
         if resp.status_code == 200:
             location = resp.json()
@@ -669,21 +673,29 @@ def main_viewer(proxy_type, proxy, position):
                     break
             used_proxies.append(proxy)
 
-        status = check_proxy(category, agent, proxy, proxy_type)
+        # Skip proxy check for direct connections
+        if proxy == 'direct':
+            status = 200  # Assume direct connection is good
+        else:
+            status = check_proxy(category, agent, proxy, proxy_type)
 
         if status != 200:
             raise RequestException(status)
 
         try:
+            proxy_type_display = proxy_type.upper() if proxy_type else 'DIRECT'
+            proxy_display = proxy if proxy != 'direct' else 'Direct Connection'
+            
             print(timestamp() + bcolors.OKBLUE + f"Worker {position} | " + bcolors.OKGREEN +
-                  f"{proxy} | {proxy_type.upper()} | Good Proxy | Opening a new driver..." + bcolors.ENDC)
+                  f"{proxy_display} | {proxy_type_display} | Good Proxy | Opening a new driver..." + bcolors.ENDC)
 
             create_html({"#3b8eea": f"Worker {position} | ",
-                        "#23d18b": f"{proxy.split('@')[-1]} | {proxy_type.upper()} | Good Proxy | Opening a new driver..."})
+                        "#23d18b": f"{proxy_display} | {proxy_type_display} | Good Proxy | Opening a new driver..."})
 
-            while proxy in bad_proxies:
-                bad_proxies.remove(proxy)
-                sleep(1)
+            if proxy != 'direct':
+                while proxy in bad_proxies:
+                    bad_proxies.remove(proxy)
+                    sleep(1)
 
             patched_driver = os.path.join(
                 patched_drivers, f'chromedriver_{position%threads}{exe_name}')
@@ -717,10 +729,10 @@ def main_viewer(proxy_type, proxy, position):
             isdetected = driver.execute_script('return navigator.webdriver')
 
             print(timestamp() + bcolors.OKBLUE + f"Worker {position} | " + bcolors.OKGREEN +
-                  f"{proxy} | {proxy_type.upper()} | " + bcolors.OKCYAN + f"{info} | Detected? : {isdetected}" + bcolors.ENDC)
+                  f"{proxy_display} | {proxy_type_display} | " + bcolors.OKCYAN + f"{info} | Detected? : {isdetected}" + bcolors.ENDC)
 
             create_html({"#3b8eea": f"Worker {position} | ",
-                        "#23d18b": f"{proxy.split('@')[-1]} | {proxy_type.upper()} | ", "#29b2d3": f"{info} | Detected? : {isdetected}"})
+                        "#23d18b": f"{proxy_display} | {proxy_type_display} | ", "#29b2d3": f"{info} | Detected? : {isdetected}"})
 
             if width == 0:
                 width = driver.execute_script('return screen.width')
@@ -796,6 +808,10 @@ def main_viewer(proxy_type, proxy, position):
 
 
 def get_proxy_list():
+    if proxy_type == False and filename == False:
+        # No proxy mode - return dummy proxy to bypass proxy checks
+        return ['direct']
+    
     if filename:
         if category == 'r':
             factor = max_threads if max_threads > 1000 else 1000
@@ -875,7 +891,10 @@ def view_video(position):
         sleep(2)
         proxy = proxy_list[position]
 
-        if proxy_type:
+        # Handle direct connection (no proxy)
+        if proxy == 'direct':
+            main_viewer(None, proxy, position)
+        elif proxy_type:
             main_viewer(proxy_type, proxy, position)
         elif '|' in proxy:
             splitted = proxy.split('|')

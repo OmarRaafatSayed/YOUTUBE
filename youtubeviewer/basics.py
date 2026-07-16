@@ -130,8 +130,9 @@ def get_driver(background, viewports, agent, auth_required, path, proxy, proxy_t
     if auth_required:
         create_proxy_folder(proxy, proxy_folder)
         options.add_argument(f"--load-extension={proxy_folder}")
-    else:
+    elif proxy != 'direct' and proxy_type:
         options.add_argument(f'--proxy-server={proxy_type}://{proxy}')
+    # If proxy == 'direct' or proxy_type is None, don't add proxy arguments
 
     service = Service(executable_path=path)
     driver = webdriver.Chrome(service=service, options=options)

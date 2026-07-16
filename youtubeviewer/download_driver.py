@@ -27,6 +27,7 @@ import subprocess
 import sys
 
 import undetected_chromedriver._compat as uc
+from webdriver_manager.chrome import ChromeDriverManager
 
 from .colors import *
 
@@ -107,9 +108,30 @@ def download_driver(patched_drivers):
 
     major_version = version.split('.')[0]
 
-    uc.TARGET_VERSION = major_version
-
-    uc.install()
+    # Use webdriver-manager to download the correct ChromeDriver
+    try:
+        print(bcolors.OKGREEN + 'Downloading ChromeDriver with webdriver-manager...' + bcolors.ENDC)
+        driver_path = ChromeDriverManager().install()
+        import shutil as _shutil
+        import os as _os
+        dest = f'chromedriver{exe_name}'
+        _shutil.copy(driver_path, dest)
+        try:
+            _os.chmod(dest, 0o755)
+        except Exception:
+            pass
+        print(bcolors.OKGREEN + f'ChromeDriver downloaded successfully to {dest}' + bcolors.ENDC)
+    except Exception as e:
+        print(bcolors.FAIL + f'webdriver-manager failed: {e}' + bcolors.ENDC)
+        print(bcolors.WARNING + 'Trying fallback method...' + bcolors.ENDC)
+        try:
+            uc.TARGET_VERSION = major_version
+            uc.install()
+        except Exception as e2:
+            print(bcolors.FAIL + f'Fallback method also failed: {e2}' + bcolors.ENDC)
+            print(bcolors.WARNING + 'Please download ChromeDriver manually from https://chromedriver.chromium.org/' + bcolors.ENDC)
+            input('Press Enter to exit...')
+            sys.exit(1)
 
     return osname, exe_name
 
